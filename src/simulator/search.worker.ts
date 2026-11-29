@@ -16,6 +16,38 @@ self.onmessage = async (
   }>,
 ) => {
   try {
+    let standardInfeasible = false;
+    if (
+      event.data.targets.length >= 4 &&
+      event.data.targets.length < 10 &&
+      event.data.weaponType &&
+      event.data.weaponRequired &&
+      !event.data.includeArtian &&
+      !event.data.seriesTargets.length
+    ) {
+      try {
+        let firstStatus: string | null = null;
+        await findConstraintBuilds(
+          event.data.data,
+          event.data.targets,
+          event.data.weaponType,
+          event.data.includeMeldingOnly,
+          1,
+          undefined,
+          event.data.weaponId,
+          {
+            onStatus: (status) => {
+              firstStatus = status;
+            },
+            timeLimitSeconds: 2,
+            maxSolves: 1,
+          },
+        );
+        standardInfeasible = firstStatus === 'Infeasible';
+      } catch {
+        standardInfeasible = false;
+      }
+    }
     if (
       event.data.targets.length >= 10 &&
       !event.data.seriesTargets.length &&
@@ -62,6 +94,7 @@ self.onmessage = async (
         false,
         event.data.includeArtian,
         event.data.weaponId,
+        standardInfeasible,
       ),
     });
   } catch (error) {

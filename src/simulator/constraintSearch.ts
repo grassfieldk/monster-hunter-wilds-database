@@ -38,7 +38,7 @@ function modelFor(
   const gear: GearVariable[] = [];
   const addGear = (slot: EquipmentSlot, item: Item) => {
     if (excluded.has(item.game_id)) return;
-    if (!('slots' in item) && !item.skills.some((skill) => targetIds.has(skill.skill_id))) return;
+    if (slot !== 'weapon' && !('slots' in item) && !item.skills.some((skill) => targetIds.has(skill.skill_id))) return;
     gear.push({ name: `g${gear.length}`, slot, item });
   };
   for (const weapon of weapons) addGear('weapon', weapon);
@@ -176,6 +176,7 @@ export async function findConstraintBuilds(
   limit = 10,
   onResult?: (results: SearchResult[]) => void,
   weaponId: string | null = null,
+  options?: { onStatus?: (status: string) => void; timeLimitSeconds?: number; maxSolves?: number },
 ): Promise<SearchResult[]> {
   data = searchableGear(data);
   const excludedDecorations = includeMeldingOnly ? new Set<number>() : new Set(data.meldingOnlyDecorationIds ?? []);
@@ -210,10 +211,13 @@ export async function findConstraintBuilds(
         item.skills.every((skill) => skillUsable(data.skillNames[skill.skill_id] ?? '', representative)),
     );
     const blocked: Set<string>[] = [];
-    while (results.length < limit) {
+    let solveCount = 0;
+    while (results.length < limit && solveCount < (options?.maxSolves ?? Number.POSITIVE_INFINITY)) {
       const model = modelFor(usableGear, targets, weapons, decorations, new Set(), blocked);
       if (!model) break;
-      const solved = highs.solve(model.lp, { output_flag: false, time_limit: 10 });
+      solveCount++;
+      const solved = highs.solve(model.lp, { output_flag: false, time_limit: options?.timeLimitSeconds ?? 10 });
+      options?.onStatus?.(solved.Status);
       if (solved.Status !== 'Optimal') break;
       const selected = new Set(
         model.gear

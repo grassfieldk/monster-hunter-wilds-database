@@ -546,6 +546,7 @@ export function searchBuilds(
   stopAfterFirst = false,
   includeArtian = true,
   weaponId: string | null = null,
+  skipStandardGear = false,
 ): SearchResult[] {
   if (!targets.length) return [];
   data = searchableGear(data);
@@ -563,6 +564,7 @@ export function searchBuilds(
       true,
       includeArtian,
       weaponId,
+      skipStandardGear,
     );
     if (!seriesResults.length) {
       onProgress?.({ stage: 'searching', visited: 0, found: 0, results: [] });
@@ -1137,7 +1139,7 @@ export function searchBuilds(
       for (const child of children) enqueue(child);
     }
   };
-  for (let phase = 0; phase <= 3 && found < foundLimit; phase++) {
+  for (let phase = skipStandardGear ? 3 : 0; phase <= 3 && found < foundLimit; phase++) {
     const potentialBySlot = new Map(phase < 2 ? directPotentialBySlot : decoratedPotentialBySlot);
     if (phase === 3) potentialBySlot.set('amulet', randomAmuletPotential);
     const searchSlots = equipmentSlots.filter(

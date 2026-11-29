@@ -69,6 +69,54 @@ try {
 } finally {
   unlinkSync(outfile);
 }
+const searchBundle = await build({
+  entryPoints: ['src/simulator/search.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  write: false,
+});
+const { searchBuilds } = await import(
+  `data:text/javascript;base64,${Buffer.from(searchBundle.outputFiles[0].text).toString('base64')}`
+);
+
+test('通常装備では成立しない条件を鑑定護石で満たせる', async () => {
+  const targets = [
+    ['見切り', 5],
+    ['超会心', 5],
+    ['業物', 3],
+    ['毒耐性', 3],
+  ].map(([name, level]) => ({ id: skills.find((skill) => skill.names.ja === name)?.game_id, level }));
+  assert.ok(targets.every((target) => target.id !== undefined));
+  let firstStatus = null;
+  await findConstraintBuilds(data, targets, 'ShortSword', false, 1, undefined, null, {
+    onStatus: (status) => {
+      firstStatus = status;
+    },
+    timeLimitSeconds: 2,
+    maxSolves: 1,
+  });
+  assert.equal(firstStatus, 'Infeasible');
+  const results = searchBuilds(
+    data,
+    targets,
+    'slots',
+    'ShortSword',
+    undefined,
+    true,
+    false,
+    [],
+    false,
+    false,
+    null,
+    true,
+  );
+  assert.ok(results.length > 0);
+  for (const result of results) {
+    const levels = new Map(result.skills);
+    for (const target of targets) assert.ok((levels.get(target.id) ?? 0) >= target.level);
+  }
+});
 
 test('画像と同じ 13 スキルの装備が見つかる', async () => {
   const results = await findConstraintBuilds(data, targets, null, false);
